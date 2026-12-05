@@ -5,6 +5,7 @@ const {PsqlExecutor}=require('./r7/psql-executor.cjs');
 const {Service}=require('./r7/service.cjs');
 const {Simulator}=require('./r7/simulator.cjs');
 const {globalPaidGate}=require('./r7/policy.cjs');
+const {prepareRuntimeDatabase}=require('./r85-runtime-database.cjs');
 
 // Candidate only: no listener, key read, migration or DB IO on import.
 function readConfig(env){
@@ -18,7 +19,7 @@ function readConfig(env){
  if(!Number.isInteger(port)||port<1||port>65535||!Number.isInteger(dbPort)||dbPort<1||dbPort>65535)throw Error('R85_PORT_INVALID');
  const scenario=env.LIGHTINGAI_R85_MOCK_SCENARIO||'success';
  if(!['success','timeout','unavailable','invalid-image'].includes(scenario))throw Error('R85_SCENARIO_INVALID');
- return {port,scenario,mode:'MOCK',auth:{key:Buffer.from(env.LIGHTINGAI_R85_JWT_SECRET),issuer:'lightingai-r85-staging',audience:'lightingai-r7'},db:{binary:env.LIGHTINGAI_R85_PSQL_PATH||'psql',host:env.LIGHTINGAI_R85_DB_HOST,port:dbPort,database:env.LIGHTINGAI_R85_DB_NAME,user:env.LIGHTINGAI_R85_DB_USER,passfile:env.LIGHTINGAI_R85_DB_PASSFILE,sslmode:'verify-full',sslrootcert:env.LIGHTINGAI_R85_DB_CA||undefined,allowRemote:true,timeoutMs:15000,internalHost:env.LIGHTINGAI_R85_DB_INTERNAL_HOST||null}};
+ return {port,scenario,mode:'MOCK',auth:{key:Buffer.from(env.LIGHTINGAI_R85_JWT_SECRET),issuer:'lightingai-r85-staging',audience:'lightingai-r7'},db:{binary:env.LIGHTINGAI_R85_PSQL_PATH||'psql',host:env.LIGHTINGAI_R85_DB_HOST,port:dbPort,database:env.LIGHTINGAI_R85_DB_NAME,user:env.LIGHTINGAI_R85_DB_USER,passfile:env.LIGHTINGAI_R85_DB_PASSFILE,sslmode:'verify-full',sslrootcert:env.LIGHTINGAI_R85_DB_CA||undefined,allowRemote:true,timeoutMs:15000,route:'external-verified'}};
 }
 function lockEgress(){
  const audit={blockedAttempts:0};
@@ -61,18 +62,19 @@ async function configurePrivateRoute(executor,internalHost,lookup=require('node:
 async function prepare(config,stage=()=>{}){
  globalPaidGate.setBlocked(true);
  if(config.mode!=='MOCK')throw Error('R85_MOCK_ONLY');
- stage('DATABASE_CLIENT_CONFIGURATION');
- const executor=new PsqlExecutor(config.db),storage=new PostgresStorage({executor});
+ stage('RUNTIME_PASSFILE');
+ const runtime=prepareRuntimeDatabase(config.db);
+ let storage;
  try{
-  stage('PRIVATE_DNS_AND_ADDRESS');
-  await configurePrivateRoute(executor,config.db.internalHost);
+  stage('DATABASE_CLIENT_CONFIGURATION');
+  const executor=new PsqlExecutor(runtime.db);storage=new PostgresStorage({executor});
   stage('DATABASE_SCHEMA_READ');
   await storage.assertAvailable(); // Missing schema is a deployment blocker, never auto-create/adopt.
   const service=new Service({storage,provider:new Simulator({scenario:config.scenario}),mode:'MOCK',globalPaidBlocked:true,budgetMicro:50,globalBudgetMicro:500,maximumRequestMicro:25});
   stage('DATABASE_LEDGER_VALIDATION');
   await validateService(service);
-  const host=attachStagingRoutes(createHost({service,auth:config.auth,allowedOrigins:[]}));host.close=()=>drainHost(host);return host;
- }catch{await storage.close();throw Error('R85_DATABASE_NOT_READY')}
+  const host=attachStagingRoutes(createHost({service,auth:config.auth,allowedOrigins:[]}));host.close=()=>drainHost(host).finally(runtime.close);return host;
+ }catch{try{await storage?.close()}finally{runtime.close()}throw Error('R85_DATABASE_NOT_READY')}
 }
 async function start(env=process.env){
  const config=readConfig(env);lockEgress();
@@ -84,3 +86,4 @@ async function start(env=process.env){
 }
 if(require.main===module)start().catch(()=>{console.error(JSON.stringify({event:'r85_start_failed',code:'R85_SAFE_START_FAILURE'}));process.exitCode=1});
 module.exports={readConfig,lockEgress,prepare,start,validateService,attachStagingRoutes,drainHost,configurePrivateRoute};
+

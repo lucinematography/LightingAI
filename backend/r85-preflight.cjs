@@ -2,7 +2,7 @@
 const {execFileSync}=require('node:child_process');
 const {readConfig,prepare,lockEgress}=require('./r85-start.cjs');
 const {inspectLedgerSize}=require('./r85-ledger-size.cjs');
-function clientMajor(text){const m=/PostgreSQL\)\s+(\d+)\./.exec(text);if(!m||Number(m[1])<15||Number(m[1])>19)throw Error('R85_SUPPORTED_PSQL_REQUIRED');return Number(m[1])}
+function clientMajor(text){const m=/PostgreSQL\)\s+(\d+)\./.exec(text);if(!m||Number(m[1])<16||Number(m[1])>19)throw Error('R85_SUPPORTED_PSQL_REQUIRED');return Number(m[1])}
 let diagnosticStage='NOT_STARTED';
 async function main(){
  diagnosticStage='NODE_VERSION';
@@ -19,9 +19,20 @@ async function main(){
  diagnosticStage='PSQL_VERSION_COMPATIBILITY';const major=clientMajor(version);
  diagnosticStage='DATABASE_READINESS';lockEgress();const host=await prepare(config,stage=>{diagnosticStage=stage});
  let size;
- try{diagnosticStage='LEDGER_SIZE_READ';size=await inspectLedgerSize(host.service.storage.executor);diagnosticStage='HOST_CLOSE'}
+ try{
+  diagnosticStage='PARAMETER_BINDING_READONLY';
+  const binding=await host.service.storage.executor.run(`/* R85_BIND_PROBE */
+BEGIN READ ONLY;
+SET LOCAL statement_timeout='2000ms';
+SELECT json_build_object('bound', $1::text = 'R85_BIND_PROBE')
+\\bind 'R85_BIND_PROBE'
+\\g
+COMMIT;`);
+  if(binding?.bound!==true)throw Error('R85_PARAMETER_BINDING_REQUIRED');
+  diagnosticStage='LEDGER_SIZE_READ';size=await inspectLedgerSize(host.service.storage.executor);diagnosticStage='HOST_CLOSE';
+ }
  finally{await host.close()}
- console.log(JSON.stringify({event:'R85_BUILD_PREFLIGHT_OK',node:process.versions.node,psqlMajor:major,mode:'MOCK',storage:'postgres-cas',schemaAndLedgerReadValidated:true,externalVerifiedRoute:true,tls:'verify-full',paidBlocked:true,realProviderCalls:0,...size}));
+ console.log(JSON.stringify({event:'R85_BUILD_PREFLIGHT_OK',node:process.versions.node,psqlMajor:major,mode:'MOCK',storage:'postgres-cas',schemaAndLedgerReadValidated:true,externalVerifiedRoute:true,tls:'verify-full',paidBlocked:true,realProviderCalls:0,parameterBindingValidated:true,...size}));
 }
 if(require.main===module)main().catch(()=>{console.error(JSON.stringify({event:'R85_BUILD_PREFLIGHT_FAILED_NO_PROVIDER_CALL',stage:diagnosticStage}));process.exitCode=1});
 module.exports={clientMajor,main};

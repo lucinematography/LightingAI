@@ -3,8 +3,10 @@ const {createHash}=require('node:crypto');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const prefix="SET client_min_messages=warning; SET statement_timeout='10000ms'; SET lock_timeout='3000ms';";
 class PostgresStorage {
- constructor({executor,evidence=null}={}) {
+ constructor({executor,evidence=null,bindPayload=false}={}) {
   if(!executor||typeof executor.run!=='function')throw Error('POSTGRES_EXECUTOR_REQUIRED');
+  if(typeof bindPayload!=='boolean')throw Error('POSTGRES_BIND_CONFIG');
+  this.bindPayload=bindPayload;
   this.executor=executor;this.evidence=Object.freeze({...evidence});this.available=false;this.closed=false;
  }
  get durability(){return Object.freeze({...this.evidence,kind:'postgres-cas',independentLocalDisk:this.executor.remote===true&&this.evidence.independentLocalDisk===true,verified:!this.closed&&this.available&&this.executor.remote===true&&this.evidence.verified===true})}
@@ -43,10 +45,10 @@ DO $$ BEGIN
 END $$;
 WITH changed AS (
  UPDATE lightingai_r7_v1.ledger SET version=version+1,
- payload=convert_from(decode('${data}','base64'),'UTF8'), digest = '${digest}'
+ payload=convert_from(decode(${this.bindPayload?'$1::text':"'"+data+"'"},'base64'),'UTF8'), digest = '${digest}'
  WHERE id=1 AND version = ${version} RETURNING version
 )
-SELECT json_build_object('committed',EXISTS(SELECT 1 FROM changed),'version',(SELECT version FROM changed));
+SELECT json_build_object('committed',EXISTS(SELECT 1 FROM changed),'version',(SELECT version FROM changed))${this.bindPayload?"\n\\bind '"+data+"'\n\\g":';'}
 COMMIT;`);
    if(r?.committed===false){this.available=true;return false}
    if(r?.committed!==true||r.version!==version+1)throw Error();

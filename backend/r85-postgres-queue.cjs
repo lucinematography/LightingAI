@@ -1,26 +1,37 @@
 'use strict';
 const {performance}=require('node:perf_hooks');
+const operation=sql=>sql.includes('/* R83_CAS */')?'CAS':sql.includes('/* R83_READ */')?'READ':'OTHER';
 // R85 admission guard only: one active call, two waiting, no SQL retry.
 class BoundedPostgresExecutor {
- constructor(executor,{maxQueued=2,waitTimeoutMs=2000,onDiagnostic=null}={}){
-  if(!executor||typeof executor.run!=='function'||!Number.isInteger(maxQueued)||maxQueued<0||maxQueued>2||!Number.isInteger(waitTimeoutMs)||waitTimeoutMs<1||waitTimeoutMs>5000)throw Error('POSTGRES_QUEUE_CONFIG');
+ constructor(executor,{maxQueued=2,waitTimeoutMs=2000,onDiagnostic=null,prioritizeWrites=false}={}){
+  if(!executor||typeof executor.run!=='function'||!Number.isInteger(maxQueued)||maxQueued<0||maxQueued>2||!Number.isInteger(waitTimeoutMs)||waitTimeoutMs<1||waitTimeoutMs>5000||typeof prioritizeWrites!=='boolean')throw Error('POSTGRES_QUEUE_CONFIG');
   this.executor=executor;this.maxQueued=maxQueued;this.waitTimeoutMs=waitTimeoutMs;
   this.onDiagnostic=typeof onDiagnostic==='function'?onDiagnostic:null;
+  this.prioritizeWrites=prioritizeWrites;
   this.active=false;this.accepting=true;this.queue=[];this.waiters=[];
  }
  get remote(){return this.executor.remote}
  run(sql){
   if(typeof sql!=='string'||sql.length>50000000)return Promise.reject(Error('POSTGRES_QUERY_LIMIT'));
   if(!this.accepting)return Promise.reject(Error(this.stopReason||'POSTGRES_EXECUTOR_DRAINING'));
-  if(this.active&&this.queue.length>=this.maxQueued){this.report(sql,'QUEUE_FULL');return Promise.reject(Error('POSTGRES_QUEUE_FULL'))}
+  const kind=operation(sql);let displaced=null;
+  if(this.active&&this.queue.length>=this.maxQueued){
+   if(this.prioritizeWrites&&kind==='CAS')displaced=this.queue.findLast(item=>item.kind==='READ');
+   if(!displaced){this.report(sql,'QUEUE_FULL');return Promise.reject(Error('POSTGRES_QUEUE_FULL'))}
+  }
   return new Promise((resolve,reject)=>{
-   const item={sql,resolve,reject,state:'queued',deadline:performance.now()+this.waitTimeoutMs,timer:null};
+   const item={sql,kind,resolve,reject,state:'queued',deadline:performance.now()+this.waitTimeoutMs,timer:null};
    if(!this.active){this.start(item);return}
-   this.queue.push(item);
+   if(displaced){this.queue.splice(this.queue.indexOf(displaced),1);displaced.state='preempted';clearTimeout(displaced.timer)}
+   let index=this.queue.length;
+   if(this.prioritizeWrites&&kind==='CAS')while(index>0&&this.queue[index-1].kind==='READ')index--;
+   this.queue.splice(index,0,item);
    item.timer=setTimeout(()=>this.expire(item),this.waitTimeoutMs);
+   // Reserve the replacement slot before diagnostics or rejecting the reader.
+   if(displaced){this.report(displaced.sql,'QUEUE_READ_PREEMPTED');displaced.sql=null;displaced.reject(Error('POSTGRES_QUEUE_READ_PREEMPTED'))}
   });
  }
- report(sql,category){try{this.onDiagnostic?.(Object.freeze({category,operation:sql.includes('/* R83_CAS */')?'CAS':sql.includes('/* R83_READ */')?'READ':'OTHER'}))}catch{}}
+ report(sql,category){try{this.onDiagnostic?.(Object.freeze({category,operation:operation(sql)}))}catch{}}
  expire(item){
   if(item.state!=='queued')return;
   item.state='expired';const at=this.queue.indexOf(item);if(at>=0)this.queue.splice(at,1);

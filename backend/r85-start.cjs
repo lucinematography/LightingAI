@@ -58,14 +58,18 @@ async function configurePrivateRoute(executor,internalHost,lookup=require('node:
  // TCP uses the private address; PGHOST retains the approved certificate name and passfile match.
  executor.env.PGHOSTADDR=resolved.address;
 }
-async function prepare(config){
+async function prepare(config,stage=()=>{}){
  globalPaidGate.setBlocked(true);
  if(config.mode!=='MOCK')throw Error('R85_MOCK_ONLY');
+ stage('DATABASE_CLIENT_CONFIGURATION');
  const executor=new PsqlExecutor(config.db),storage=new PostgresStorage({executor});
  try{
+  stage('PRIVATE_DNS_AND_ADDRESS');
   await configurePrivateRoute(executor,config.db.internalHost);
+  stage('DATABASE_SCHEMA_READ');
   await storage.assertAvailable(); // Missing schema is a deployment blocker, never auto-create/adopt.
   const service=new Service({storage,provider:new Simulator({scenario:config.scenario}),mode:'MOCK',globalPaidBlocked:true,budgetMicro:50,globalBudgetMicro:500,maximumRequestMicro:25});
+  stage('DATABASE_LEDGER_VALIDATION');
   await validateService(service);
   const host=attachStagingRoutes(createHost({service,auth:config.auth,allowedOrigins:[]}));host.close=()=>drainHost(host);return host;
  }catch{await storage.close();throw Error('R85_DATABASE_NOT_READY')}

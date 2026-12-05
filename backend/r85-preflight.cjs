@@ -16,7 +16,7 @@ async function main(){
  diagnosticStage='PSQL_VERSION_EXECUTION';
  const version=execFileSync(config.db.binary,['--version'],{encoding:'utf8',env:toolEnv,timeout:5000,stdio:['ignore','pipe','pipe']});
  diagnosticStage='PSQL_VERSION_COMPATIBILITY';const major=clientMajor(version);
- diagnosticStage='DATABASE_READINESS';lockEgress();const host=await prepare(config);
+ diagnosticStage='DATABASE_READINESS';lockEgress();const host=await prepare(config,stage=>{diagnosticStage=stage});
  diagnosticStage='HOST_CLOSE';await host.close();
  console.log(JSON.stringify({event:'R85_BUILD_PREFLIGHT_OK',node:process.versions.node,psqlMajor:major,mode:'MOCK',storage:'postgres-cas',schemaAndLedgerReadValidated:true,privateRoute:true,tls:'verify-full',paidBlocked:true,realProviderCalls:0}));
 }

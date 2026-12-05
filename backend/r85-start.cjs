@@ -69,7 +69,7 @@ async function prepare(config,stage=()=>{}){
  try{
   stage('DATABASE_CLIENT_CONFIGURATION');
   const postgres=new PsqlExecutor({...runtime.db,onDiagnostic:({category,operation})=>console.error(JSON.stringify({event:'r85_database_transport_failure',category,operation}))});
-  const executor=new BoundedPostgresExecutor(postgres);storage=new PostgresStorage({executor,bindPayload:true});
+  const executor=new BoundedPostgresExecutor(postgres,{onDiagnostic:({category,operation})=>console.error(JSON.stringify({event:'r85_database_admission_failure',category,operation}))});storage=new PostgresStorage({executor,bindPayload:true});
   stage('DATABASE_SCHEMA_READ');
   await storage.assertAvailable(); // Missing schema is a deployment blocker, never auto-create/adopt.
   const service=new Service({storage,provider:new Simulator({scenario:config.scenario}),mode:'MOCK',globalPaidBlocked:true,budgetMicro:50,globalBudgetMicro:500,maximumRequestMicro:25});

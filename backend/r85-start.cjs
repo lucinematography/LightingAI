@@ -7,6 +7,7 @@ const {Simulator}=require('./r7/simulator.cjs');
 const {globalPaidGate}=require('./r7/policy.cjs');
 const {prepareRuntimeDatabase}=require('./r85-runtime-database.cjs');
 const {BoundedPostgresExecutor}=require('./r85-postgres-queue.cjs');
+const {checkDatabaseHealth}=require('./r85-database-health.cjs');
 
 // Candidate only: no listener, key read, migration or DB IO on import.
 function readConfig(env){
@@ -33,7 +34,7 @@ async function validateService(service){
  if(b.mode!=='MOCK'||b.currency!=='TEST')throw Error('R85_LEDGER_MODE');
  return b;
 }
-function attachStagingRoutes(host){
+function attachStagingRoutes(host,{checkHealth=()=>validateService(host.service)}={}){
  const previous=host.server.listeners('request');host.server.removeAllListeners('request');let probe=null;
  host.server.on('request',async(req,res)=>{
   if(req.method==='GET'&&req.url==='/api/visual-preview'){
@@ -41,7 +42,7 @@ function attachStagingRoutes(host){
    res.end(JSON.stringify({ok:true,model:require('./r7/provider.cjs').MODEL,quality:'low',environment:'isolated-test',mode:'MOCK',syntheticMock:true,paidBlocked:true}));return;
   }
   if(req.method==='GET'&&req.url==='/health'){
-   let timer;try{if(!probe)probe=validateService(host.service).finally(()=>{probe=null});await Promise.race([probe,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('R85_HEALTH_TIMEOUT')),3000)})]);res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({ok:true,service:'LightingAI AI Preview Test',mode:'MOCK',storage:'postgres-cas',providerPaidBlocked:true,syntheticMock:true}))}catch{res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({ok:false,error:'R85_DATABASE_NOT_READY',mode:'MOCK',providerPaidBlocked:true}))}finally{clearTimeout(timer)}return;
+   let timer;try{if(!probe)probe=Promise.resolve().then(checkHealth).finally(()=>{probe=null});await Promise.race([probe,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('R85_HEALTH_TIMEOUT')),3000)})]);res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({ok:true,service:'LightingAI AI Preview Test',mode:'MOCK',storage:'postgres-cas',providerPaidBlocked:true,syntheticMock:true}))}catch{res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({ok:false,error:'R85_DATABASE_NOT_READY',mode:'MOCK',providerPaidBlocked:true}))}finally{clearTimeout(timer)}return;
   }
   for(const fn of previous)fn.call(host.server,req,res);
  });return host;
@@ -75,7 +76,7 @@ async function prepare(config,stage=()=>{}){
   const service=new Service({storage,provider:new Simulator({scenario:config.scenario}),mode:'MOCK',globalPaidBlocked:true,budgetMicro:50,globalBudgetMicro:500,maximumRequestMicro:25});
   stage('DATABASE_LEDGER_VALIDATION');
   await validateService(service);
-  const host=attachStagingRoutes(createHost({service,auth:config.auth,allowedOrigins:[]}));host.close=()=>drainHost(host).finally(runtime.close);return host;
+  const host=attachStagingRoutes(createHost({service,auth:config.auth,allowedOrigins:[]}),{checkHealth:()=>checkDatabaseHealth(executor)});host.close=()=>drainHost(host).finally(runtime.close);return host;
  }catch{try{await storage?.close()}finally{runtime.close()}throw Error('R85_DATABASE_NOT_READY')}
 }
 async function start(env=process.env){

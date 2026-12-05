@@ -1,0 +1,16 @@
+{
+  "mode": "MOCK",
+  "globalPaidBlocked": true,
+  "psql": {
+    "binary": "EXPLICIT_EXISTING_PSQL_PATH",
+    "host": "127.0.0.1",
+    "port": 5432,
+    "database": "lightingai_isolated_test",
+    "user": "lightingai_test",
+    "sslmode": "disable",
+    "allowRemote": false,
+    "timeoutMs": 15000
+  },
+  "durabilityEvidence": null,
+  "migrationApproved": false
+}

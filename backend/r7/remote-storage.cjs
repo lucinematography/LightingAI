@@ -1,0 +1,10 @@
+'use strict';const {digest}=require('./storage.cjs');
+// Contract adapter for an already approved atomic HTTPS ledger gateway. No account/service creation.
+class RemoteStorage{
+ constructor({endpoint,fetch:fetchFn=globalThis.fetch,token,evidence=null,timeoutMs=10000}={}){const u=new URL(endpoint);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('STORAGE_ENDPOINT');this.endpoint=u.href;this.fetch=fetchFn;this.token=token;this.timeoutMs=timeoutMs;this.durability=Object.freeze({kind:'remote-cas',verified:false,...evidence,resourceId:u.origin+u.pathname});}
+ async request(method,body){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),this.timeoutMs);try{const token=await this.token();if(typeof token!=='string'||!token)throw Error('STORAGE_AUTH');const r=await this.fetch(this.endpoint,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Cache-Control':'no-store'},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',signal:controller.signal});if(r.status===409)return {conflict:true};if(!r.ok)throw Error('STORAGE_HTTP');const chunks=[];let n=0;const reader=r.body.getReader();for(;;){const x=await reader.read();if(x.done)break;n+=x.value.length;if(n>32000000){await reader.cancel();throw Error('STORAGE_LIMIT')}chunks.push(Buffer.from(x.value))}return JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw Error(method==='GET'?'STORAGE_UNAVAILABLE':'STORAGE_COMMIT_UNKNOWN')}finally{clearTimeout(timer)}}
+ async read(){const r=await this.request('GET');if(!Number.isSafeInteger(r.version)||r.version<0||!Object.hasOwn(r,'state')||digest(r.state)!==r.digest)throw Error('LEDGER_INTEGRITY');return r}
+ async compareAndSwap(version,state){const r=await this.request('PUT',{expectedVersion:version,state,digest:digest(state)});if(r.conflict)return false;if(r.committed!==true||r.version!==version+1||r.digest!==digest(state))throw Error('STORAGE_COMMIT_UNKNOWN');return true}
+ async close(){}
+}
+module.exports={RemoteStorage};

@@ -6,6 +6,7 @@ const {Service}=require('./r7/service.cjs');
 const {Simulator}=require('./r7/simulator.cjs');
 const {globalPaidGate}=require('./r7/policy.cjs');
 const {prepareRuntimeDatabase}=require('./r85-runtime-database.cjs');
+const {BoundedPostgresExecutor}=require('./r85-postgres-queue.cjs');
 
 // Candidate only: no listener, key read, migration or DB IO on import.
 function readConfig(env){
@@ -67,7 +68,8 @@ async function prepare(config,stage=()=>{}){
  let storage;
  try{
   stage('DATABASE_CLIENT_CONFIGURATION');
-  const executor=new PsqlExecutor({...runtime.db,onDiagnostic:({category,operation})=>console.error(JSON.stringify({event:'r85_database_transport_failure',category,operation}))});storage=new PostgresStorage({executor});
+  const postgres=new PsqlExecutor({...runtime.db,onDiagnostic:({category,operation})=>console.error(JSON.stringify({event:'r85_database_transport_failure',category,operation}))});
+  const executor=new BoundedPostgresExecutor(postgres);storage=new PostgresStorage({executor});
   stage('DATABASE_SCHEMA_READ');
   await storage.assertAvailable(); // Missing schema is a deployment blocker, never auto-create/adopt.
   const service=new Service({storage,provider:new Simulator({scenario:config.scenario}),mode:'MOCK',globalPaidBlocked:true,budgetMicro:50,globalBudgetMicro:500,maximumRequestMicro:25});

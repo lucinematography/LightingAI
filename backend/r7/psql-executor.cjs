@@ -23,6 +23,7 @@ class PsqlExecutor {
   if(this.remote&&sslmode!=='verify-full')throw Error('POSTGRES_TLS_REQUIRED');
   if(!['verify-full','disable'].includes(sslmode)||passfile!==undefined&&!valid(passfile)||sslrootcert!==undefined&&!valid(sslrootcert))throw Error('POSTGRES_CONFIG');
   this.binary=binary;this.timeoutMs=timeoutMs;
+  this.children=new Set();this.idleWaiters=[];
   this.onDiagnostic=typeof onDiagnostic==='function'?onDiagnostic:null;
   this.env={};
   for(const k of ['SystemRoot','WINDIR','PATH','Path','TEMP','TMP','COMSPEC','PATHEXT','LANG','LC_ALL'])if(process.env[k]!==undefined)this.env[k]=process.env[k];
@@ -40,13 +41,15 @@ class PsqlExecutor {
    const finish=(error,category)=>{if(done)return;done=true;clearTimeout(timer);if(error){report(category||diagnosticCategory(stderr));return reject(Error('POSTGRES_EXECUTION_FAILED'))}try{const lines=stdout.trim().split(/\r?\n/).filter(Boolean);if(lines.length!==1)throw Error();resolve(JSON.parse(lines[0]))}catch{report('OUTPUT_FORMAT');reject(Error('POSTGRES_EXECUTION_FAILED'))}};
    const timer=setTimeout(()=>{child?.kill();finish(true,'PROCESS_TIMEOUT')},this.timeoutMs);
    try{child=spawn(this.binary,['-X','--no-password','--quiet','--tuples-only','--no-align','--set=ON_ERROR_STOP=1','--file=-'],{env:this.env,windowsHide:true,shell:false,stdio:['pipe','pipe','pipe']})}catch{return finish(true)}
+   this.children.add(child);
    child.on('error',()=>finish(true,'PROCESS_START_FAILED'));
    child.stdout.setEncoding('utf8');
    child.stdout.on('data',chunk=>{bytes+=Buffer.byteLength(chunk);if(bytes>40000000){child.kill();finish(true,'OUTPUT_LIMIT')}else stdout+=chunk});
    // Raw errors can contain SQL, hosts or data. Never expose them to callers/logs.
    child.stderr.on('data',chunk=>{if(stderr.length<16384)stderr+=String(chunk).slice(0,16384-stderr.length)});child.stdin.on('error',()=>{});
-   child.on('close',code=>finish(code!==0));child.stdin.end(sql);
+   child.on('close',code=>{this.children.delete(child);finish(code!==0);if(this.children.size===0)for(const done of this.idleWaiters.splice(0))done()});child.stdin.end(sql);
   });
  }
+ drain(){if(this.children.size===0)return Promise.resolve();return new Promise(resolve=>this.idleWaiters.push(resolve))}
 }
 module.exports={PsqlExecutor};

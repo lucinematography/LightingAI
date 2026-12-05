@@ -53,6 +53,6 @@ COMMIT;`);
    this.available=true;return true;
   }catch{this.available=false;throw Error('STORAGE_COMMIT_UNKNOWN')}
  }
- async close(){this.closed=true;this.available=false}
+ async close(){this.closed=true;this.available=false;await this.executor.drain?.()}
 }
 module.exports={PostgresStorage};

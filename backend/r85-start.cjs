@@ -38,6 +38,8 @@ function attachStagingRoutes(host,{checkHealth=()=>validateService(host.service)
  if(typeof checkHealth!=='function'||!Number.isInteger(healthTimeoutMs)||healthTimeoutMs<1||healthTimeoutMs>4500)throw Error('R85_HEALTH_CONFIG');
  const previous=host.server.listeners('request');host.server.removeAllListeners('request');let probe=null;
  host.server.on('request',async(req,res)=>{
+  const probeId=req.headers?.['x-lightingai-r85-probe'];
+  if(typeof probeId==='string'&&/^[a-f0-9]{32}$/.test(probeId))require('./r85-request-diagnostic.cjs').observeRequest(req,res);
   if(req.method==='GET'&&req.url==='/api/visual-preview'){
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
    res.end(JSON.stringify({ok:true,model:require('./r7/provider.cjs').MODEL,quality:'low',environment:'isolated-test',mode:'MOCK',syntheticMock:true,paidBlocked:true}));return;

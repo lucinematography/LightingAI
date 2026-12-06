@@ -1,0 +1,623 @@
+{
+  "database": "lightingai_r85_mock",
+  "format": "lightingai-r85-schema/1",
+  "postgresMajor": 18,
+  "relations": [
+    {
+      "accessMethod": "heap",
+      "columns": [
+        {
+          "collation": "\"default\"",
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "kind",
+          "notNull": true,
+          "position": 1,
+          "storage": "x",
+          "type": "text"
+        },
+        {
+          "collation": "\"default\"",
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "digest",
+          "notNull": true,
+          "position": 2,
+          "storage": "x",
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "byte_length",
+          "notNull": true,
+          "position": 3,
+          "storage": "p",
+          "type": "integer"
+        },
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "data",
+          "notNull": true,
+          "position": 4,
+          "storage": "x",
+          "type": "bytea"
+        },
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "details",
+          "notNull": true,
+          "position": 5,
+          "storage": "x",
+          "type": "jsonb"
+        }
+      ],
+      "constraints": [
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (byte_length > 0 AND byte_length <= 32000000)",
+          "name": "blobs_byte_length_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL byte_length",
+          "name": "blobs_byte_length_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (octet_length(data) = byte_length)",
+          "name": "blobs_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (encode(sha256(data), 'hex'::text) = digest)",
+          "name": "blobs_check1",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL data",
+          "name": "blobs_data_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (jsonb_typeof(details) = 'object'::text)",
+          "name": "blobs_details_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL details",
+          "name": "blobs_details_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (digest ~ '^[a-f0-9]{64}$'::text)",
+          "name": "blobs_digest_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL digest",
+          "name": "blobs_digest_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (kind = ANY (ARRAY['normalized-json'::text, 'png'::text]))",
+          "name": "blobs_kind_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL kind",
+          "name": "blobs_kind_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "PRIMARY KEY (kind, digest)",
+          "name": "blobs_pkey",
+          "type": "p",
+          "validated": true
+        }
+      ],
+      "forceRowSecurity": false,
+      "indexes": [
+        {
+          "accessMethod": "btree",
+          "definition": "CREATE UNIQUE INDEX blobs_pkey ON lightingai_r85_v3.blobs USING btree (kind, digest)",
+          "name": "blobs_pkey",
+          "primary": true,
+          "ready": true,
+          "tablespace": "pg_default",
+          "tablespaceMode": "database-default",
+          "unique": true,
+          "valid": true
+        }
+      ],
+      "inheritance": [],
+      "isPartition": false,
+      "kind": "r",
+      "name": "blobs",
+      "options": [],
+      "owner": "lightingai_r85_owner",
+      "persistence": "p",
+      "policies": [],
+      "replicaIdentity": "d",
+      "rowSecurity": false,
+      "rules": [],
+      "tablespace": "pg_default",
+      "tablespaceMode": "database-default",
+      "triggers": []
+    },
+    {
+      "accessMethod": "heap",
+      "columns": [
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "id",
+          "notNull": true,
+          "position": 1,
+          "storage": "p",
+          "type": "smallint"
+        },
+        {
+          "collation": "\"default\"",
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "phase",
+          "notNull": true,
+          "position": 2,
+          "storage": "x",
+          "type": "text"
+        },
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "epoch",
+          "notNull": false,
+          "position": 3,
+          "storage": "p",
+          "type": "uuid"
+        },
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "source_version",
+          "notNull": false,
+          "position": 4,
+          "storage": "p",
+          "type": "bigint"
+        },
+        {
+          "collation": "\"default\"",
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "source_digest",
+          "notNull": false,
+          "position": 5,
+          "storage": "x",
+          "type": "text"
+        },
+        {
+          "collation": "\"default\"",
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "manifest_digest",
+          "notNull": false,
+          "position": 6,
+          "storage": "x",
+          "type": "text"
+        }
+      ],
+      "constraints": [
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (phase = 'STAGED'::text OR epoch IS NOT NULL AND source_version IS NOT NULL AND source_version >= 0 AND source_version < '9007199254740991'::bigint AND source_digest ~ '^[a-f0-9]{64}$'::text AND manifest_digest ~ '^[a-f0-9]{64}$'::text AND source_digest IS NOT NULL AND manifest_digest IS NOT NULL)",
+          "name": "control_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (id = 1)",
+          "name": "control_id_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL id",
+          "name": "control_id_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (phase = ANY (ARRAY['STAGED'::text, 'ACTIVE'::text]))",
+          "name": "control_phase_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL phase",
+          "name": "control_phase_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "PRIMARY KEY (id)",
+          "name": "control_pkey",
+          "type": "p",
+          "validated": true
+        }
+      ],
+      "forceRowSecurity": false,
+      "indexes": [
+        {
+          "accessMethod": "btree",
+          "definition": "CREATE UNIQUE INDEX control_pkey ON lightingai_r85_v3.control USING btree (id)",
+          "name": "control_pkey",
+          "primary": true,
+          "ready": true,
+          "tablespace": "pg_default",
+          "tablespaceMode": "database-default",
+          "unique": true,
+          "valid": true
+        }
+      ],
+      "inheritance": [],
+      "isPartition": false,
+      "kind": "r",
+      "name": "control",
+      "options": [],
+      "owner": "lightingai_r85_owner",
+      "persistence": "p",
+      "policies": [],
+      "replicaIdentity": "d",
+      "rowSecurity": false,
+      "rules": [],
+      "tablespace": "pg_default",
+      "tablespaceMode": "database-default",
+      "triggers": []
+    },
+    {
+      "accessMethod": "heap",
+      "columns": [
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "id",
+          "notNull": true,
+          "position": 1,
+          "storage": "p",
+          "type": "smallint"
+        },
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "version",
+          "notNull": true,
+          "position": 2,
+          "storage": "p",
+          "type": "bigint"
+        },
+        {
+          "collation": "\"default\"",
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "payload",
+          "notNull": true,
+          "position": 3,
+          "storage": "x",
+          "type": "text"
+        },
+        {
+          "collation": "\"default\"",
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "digest",
+          "notNull": true,
+          "position": 4,
+          "storage": "x",
+          "type": "text"
+        }
+      ],
+      "constraints": [
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (digest = encode(sha256(convert_to(payload, 'UTF8'::name)), 'hex'::text))",
+          "name": "ledger_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (digest ~ '^[a-f0-9]{64}$'::text)",
+          "name": "ledger_digest_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL digest",
+          "name": "ledger_digest_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (id = 1)",
+          "name": "ledger_id_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL id",
+          "name": "ledger_id_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (octet_length(payload) <= 32000000)",
+          "name": "ledger_payload_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL payload",
+          "name": "ledger_payload_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "PRIMARY KEY (id)",
+          "name": "ledger_pkey",
+          "type": "p",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (version >= 0 AND version <= '9007199254740991'::bigint)",
+          "name": "ledger_version_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL version",
+          "name": "ledger_version_not_null",
+          "type": "n",
+          "validated": true
+        }
+      ],
+      "forceRowSecurity": false,
+      "indexes": [
+        {
+          "accessMethod": "btree",
+          "definition": "CREATE UNIQUE INDEX ledger_pkey ON lightingai_r85_v3.ledger USING btree (id)",
+          "name": "ledger_pkey",
+          "primary": true,
+          "ready": true,
+          "tablespace": "pg_default",
+          "tablespaceMode": "database-default",
+          "unique": true,
+          "valid": true
+        }
+      ],
+      "inheritance": [],
+      "isPartition": false,
+      "kind": "r",
+      "name": "ledger",
+      "options": [],
+      "owner": "lightingai_r85_owner",
+      "persistence": "p",
+      "policies": [],
+      "replicaIdentity": "d",
+      "rowSecurity": false,
+      "rules": [],
+      "tablespace": "pg_default",
+      "tablespaceMode": "database-default",
+      "triggers": []
+    },
+    {
+      "accessMethod": "heap",
+      "columns": [
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "job_id",
+          "notNull": true,
+          "position": 1,
+          "storage": "p",
+          "type": "uuid"
+        },
+        {
+          "collation": null,
+          "compression": "",
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "name": "snapshot",
+          "notNull": true,
+          "position": 2,
+          "storage": "x",
+          "type": "jsonb"
+        }
+      ],
+      "constraints": [
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL job_id",
+          "name": "protected_unknown_job_id_not_null",
+          "type": "n",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "PRIMARY KEY (job_id)",
+          "name": "protected_unknown_pkey",
+          "type": "p",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (jsonb_typeof(snapshot) = 'object'::text)",
+          "name": "protected_unknown_snapshot_check",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "CHECK (COALESCE((snapshot ->> 'state'::text) = 'UNKNOWN'::text AND (snapshot ->> 'reservationState'::text) = 'HELD'::text AND (snapshot ->> 'maximumMicro'::text) = '25'::text, false))",
+          "name": "protected_unknown_snapshot_check1",
+          "type": "c",
+          "validated": true
+        },
+        {
+          "deferrable": false,
+          "deferred": false,
+          "definition": "NOT NULL snapshot",
+          "name": "protected_unknown_snapshot_not_null",
+          "type": "n",
+          "validated": true
+        }
+      ],
+      "forceRowSecurity": false,
+      "indexes": [
+        {
+          "accessMethod": "btree",
+          "definition": "CREATE UNIQUE INDEX protected_unknown_pkey ON lightingai_r85_v3.protected_unknown USING btree (job_id)",
+          "name": "protected_unknown_pkey",
+          "primary": true,
+          "ready": true,
+          "tablespace": "pg_default",
+          "tablespaceMode": "database-default",
+          "unique": true,
+          "valid": true
+        }
+      ],
+      "inheritance": [],
+      "isPartition": false,
+      "kind": "r",
+      "name": "protected_unknown",
+      "options": [],
+      "owner": "lightingai_r85_owner",
+      "persistence": "p",
+      "policies": [],
+      "replicaIdentity": "d",
+      "rowSecurity": false,
+      "rules": [],
+      "tablespace": "pg_default",
+      "tablespaceMode": "database-default",
+      "triggers": []
+    }
+  ],
+  "schemaOwner": "lightingai_r85_owner",
+  "sourceHashes": {
+    "commit.sql": "26ea127fadb5494b16ae9f6fd92c6243fd8f410eba290bd812476e126dcaf097",
+    "read.sql": "38215e5639c94764f78172a700d352ca0952ddc9b3943220aa7d497858216209",
+    "schema.sql": "8ad6b85e5de6639588b5d677c2221b44875d2d46a97f8d87c2141232138a2aff",
+    "validation.sql": "3a6ca2e8960658ea1dfce031cb5a2f30aa467214e5923d51ddc77ff142a59bf3"
+  },
+  "pinDigest": "1a462f98cf6a27c9fb0acbdde96a0e2039f679f2b7b488dbaf7022ae7b5d5d1e"
+}

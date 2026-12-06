@@ -1,0 +1,57 @@
+{
+  "format": "lightingai-r85-function-code/1",
+  "database": "lightingai_r85_mock",
+  "postgresMajor": 18,
+  "ownerRole": "lightingai_r85_owner",
+  "sourceHashes": {
+    "commit.sql": "26ea127fadb5494b16ae9f6fd92c6243fd8f410eba290bd812476e126dcaf097",
+    "read.sql": "38215e5639c94764f78172a700d352ca0952ddc9b3943220aa7d497858216209",
+    "schema.sql": "8ad6b85e5de6639588b5d677c2221b44875d2d46a97f8d87c2141232138a2aff",
+    "validation.sql": "3a6ca2e8960658ea1dfce031cb5a2f30aa467214e5923d51ddc77ff142a59bf3"
+  },
+  "functions": [
+    {
+      "identity": "_read_context(jsonb)",
+      "owner": "lightingai_r85_owner",
+      "definer": false,
+      "definitionSha256": "4c126bec950b24320b52268f8bf3c7e99b4c59297fce0880e01b039b5c8ea096"
+    },
+    {
+      "identity": "_ref(jsonb,text)",
+      "owner": "lightingai_r85_owner",
+      "definer": false,
+      "definitionSha256": "d33889c200cc1ffd2ab406587210025f0db8a6a61c8cabddd0cb9ad2fc34376b"
+    },
+    {
+      "identity": "_uint(jsonb,numeric)",
+      "owner": "lightingai_r85_owner",
+      "definer": false,
+      "definitionSha256": "db5a9a89c516f9e24870018eaa228895e0a52978177e26ab686a45b67e07c553"
+    },
+    {
+      "identity": "_validate_metadata(jsonb)",
+      "owner": "lightingai_r85_owner",
+      "definer": false,
+      "definitionSha256": "1ba3c619b1b2f6b3a582a9f7caf6487633b0156a76a34b4a59d0de47ff7f95ca"
+    },
+    {
+      "identity": "commit_request(jsonb)",
+      "owner": "lightingai_r85_owner",
+      "definer": true,
+      "definitionSha256": "5f2937306748e5e589f0b8cfc3af9cf5e9cdea18f7031db4a3200bbe535d5f8a"
+    },
+    {
+      "identity": "read_blob(jsonb)",
+      "owner": "lightingai_r85_owner",
+      "definer": true,
+      "definitionSha256": "f3ec45ccd4e4d0eb1ef42140b506de023ba45f84330edd5bd87700f7e8ecc3dc"
+    },
+    {
+      "identity": "read_metadata(jsonb)",
+      "owner": "lightingai_r85_owner",
+      "definer": true,
+      "definitionSha256": "8ccd7a4ff2572ce2eabd13bb491cca7e32c49c5b1b9463414bf334034451725e"
+    }
+  ],
+  "pinDigest": "25ca0704716f2d3ff26a5beca986dfe7cc28fe40cccc3441b09b35d40be29933"
+}

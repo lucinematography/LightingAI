@@ -21,7 +21,13 @@ async function drainVerifiedService(service){
  try{const results=await Promise.allSettled([...service.pending.values()]);bad=results.some(r=>r.status==='rejected')||service.pending.size!==0||service.storageFault===true||service.storage.uncertain===true||store.uncertain===true||store.state!=='READY'}finally{await service.close()}
  const executor=store.executor;if(bad||store.state!=='CLOSED'||executor.accepting!==false||executor.active!==false||executor.queue.length!==0)throw Error('R85_SERVICE_DRAIN_UNCONFIRMED');return {serviceClosed:true,pendingTasks:0,executorIdle:true};
 }
-function createManagedHandler({service,auth,allowedOrigins=[]}={}){
- verifiedService(service);const {createHandler}=require('../r7/http.cjs'),gate=new AdmissionGate({drain:()=>drainVerifiedService(service)}),handler=gate.wrap(createHandler({service,auth,allowedOrigins}));gate.open();return {handler,gate};
+function createManagedHandler({service,auth,allowedOrigins=[],serializeRequests=false}={}){
+ verifiedService(service);if(typeof serializeRequests!=='boolean')throw Error('R85_ADMISSION_CONFIGURATION');
+ const {createHandler}=require('../r7/http.cjs'),gate=new AdmissionGate({drain:()=>drainVerifiedService(service)}),handle=createHandler({service,auth,allowedOrigins});let tail=Promise.resolve();
+ const sequential=async(req,res)=>{
+  const previous=tail;let release;tail=new Promise(resolve=>{release=resolve});
+  try{await previous;await handle(req,res);await Promise.allSettled([...service.pending.values()]);}finally{release();}
+ };
+ const handler=gate.wrap(serializeRequests?sequential:handle);gate.open();return {handler,gate};
 }
 module.exports={AdmissionGate,drainVerifiedService,createManagedHandler};

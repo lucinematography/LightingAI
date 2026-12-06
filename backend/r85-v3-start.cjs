@@ -38,7 +38,7 @@ async function createIntegratedHost({config,evidence,executor}={}){
   const {codePin,schemaPin,receipt}=validateEvidence(config,evidence);
   service=await openNativeService({executor,epoch:config.v3.epoch,protectedJobs:receipt.protectedJobs,codePin,approvedCodePinDigest:config.v3.codePinDigest,schemaPin,approvedSchemaPinDigest:config.v3.schemaPinDigest,serviceOptions:{provider:new Simulator({scenario:config.scenario})}});
   const store=service.storage.store,initial=await store.readMetadata();if(initial.version<receipt.sourceVersion||initial.version===receipt.sourceVersion&&hash(JSON.stringify(initial.metadata))!==receipt.metadataDigest||initial.metadata.global.budget!==500)throw Error('R85_ACTIVATION_STATE');
-  const managed=createManagedHandler({service,auth:config.auth,allowedOrigins:[]});let probe=null,closing=false,closePromise=null;
+  const managed=createManagedHandler({service,auth:config.auth,allowedOrigins:[],serializeRequests:true});let probe=null,closing=false,closePromise=null;
   const ready=()=>!closing&&managed.gate.snapshot().state==='OPEN'&&store.state==='READY'&&!store.uncertain&&executor.accepting;
   const healthSql=startupSql.replace("statement_timeout='10000ms'","statement_timeout='2000ms'").replace("lock_timeout='3000ms'","lock_timeout='1000ms'");
   const checkHealth=()=>probeHealth({executor,ready,healthSql});

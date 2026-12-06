@@ -15,7 +15,10 @@ export function paidAiConfigured(env = process.env) {
 
 export function guardPaidAIRequests(env = process.env) {
   return (req, res, next) => {
-    if (req.method === "POST" && PAID_OPENAI_PATHS.has(req.path) && !paidAiConfigured(env)) {
+    // Express routes are case-insensitive and accept a final slash by default.
+    // Apply the same conservative match before allowing any provider-backed route.
+    const path = typeof req.path === "string" ? req.path.toLowerCase().replace(/\/+$/, "") : "";
+    if (req.method === "POST" && PAID_OPENAI_PATHS.has(path) && !paidAiConfigured(env)) {
       return res.status(503).json({
         ok: false,
         error: "Paid AI processing is disabled or not configured on this backend."

@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import { getKnowledgeCoverage } from "./scene-planner-knowledge.js";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -9,7 +11,6 @@ import { accessoryRecord, buildAccessoryTree } from "./accessory-graph.js";
 import { aputureReviewCatalog, aputureReviewHtml } from "./aputure-review.js";
 import { generateVisualPreview, VISUAL_PREVIEW_MODEL, VISUAL_PREVIEW_QUALITY } from "./visual-preview.js";
 import { generateScenePlannerPlan } from "./scene-planner-service.js";
-import { createVideoRouter } from "./scene-planner-video.js";
 import { paidAiConfigured, guardPaidAIRequests } from "./staging-safety.js";
 
 const FIXTURE_LIBRARY = RUNTIME_CATALOG.fixtures;
@@ -20,12 +21,15 @@ if (!catalogHealth.ok) console.error("LIGHTING AI catalog validation errors:", c
 if (catalogHealth.warnings.length) console.warn("LIGHTING AI catalog validation warnings:", catalogHealth.warnings);
 
 dotenv.config();
+// This test candidate is intentionally locked, even if a key exists.
+process.env.LIGHTINGAI_DISABLE_PAID_AI = "true";
+const publicOutput = createRequire(import.meta.url)("../app/src/main/assets/public-output.js");
 const app = express();
 app.use(cors());
 app.use(guardPaidAIRequests());
 // JSON must be parsed before /video/start. express.json() leaves raw video/* uploads untouched.
 app.use(express.json({ limit: "15mb" }));
-app.use("/api/scene-planner/video",createVideoRouter(express));
+app.use("/api/scene-planner/video",(req,res)=>res.status(503).json({ok:false,error:"Paid video processing is locked on this test backend."}));
 const openai = paidAiConfigured() ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
 function normalizeEquipmentName(value = "") { return String(value).toLowerCase().replace(/aputure/g, "").replace(/[^a-z0-9]+/g, "").trim(); }
@@ -109,10 +113,14 @@ app.post("/api/lighting-plan",async(req,res)=>{try{
  }
  res.json(plan);
 }catch(error){console.error(error);res.status(500).json({error:"Lighting plan generation failed."});}});
+app.get("/api/scene-planner/readiness",(req,res)=>{
+  const coverage=getKnowledgeCoverage();
+  res.json({ok:true,contract:"lightingai-scene-planner/1",analysisEnabled:false,paidEnabled:false,referenceReady:coverage.status==="PILOT_CURATED_CARDS_NOT_FULL_BOOK_INGESTION"&&coverage.curatedCards===53});
+});
 app.post("/api/scene-planner/plan",async(req,res)=>{
   try {
     const result=await generateScenePlannerPlan(openai,req.body||{},FIXTURE_LIBRARY);
-    res.json(result);
+    res.json(publicOutput.project(result));
   } catch(error) {
     const status=error?.status||500;
     if(status>=500)console.error("Scene Planner failure:",error);

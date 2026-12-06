@@ -8,6 +8,14 @@ async function closeResources({quiesce,closeService,closeListener}){let failed=f
 async function dispatchManaged(managed,req,res){
  const admission=managed.gate.snapshot();if(admission.state==='OPEN'&&admission.activeRequests>=4){res.writeHead(429,{'Content-Type':'application/json','Retry-After':'2','Cache-Control':'no-store'});res.end('{"error":"REQUEST_CAPACITY_LIMIT"}');return}await managed.handler(req,res);
 }
+async function probeHealth({executor,ready,healthSql}){
+ if(!ready())throw Error('R85_DATABASE_NOT_READY');
+ // An in-flight bounded operation already checks the database and faults closed.
+ // A health query must not consume the slots needed to finish that operation.
+ if(executor.active||executor.queue.length>0)return true;
+ verifyStartupFacts(await executor.run(healthSql));
+ if(!ready())throw Error('R85_DATABASE_NOT_READY');return true;
+}
 function readConfig(env){
  const config=legacy.readConfig(env),v3={epoch:env.LIGHTINGAI_R85_V3_EPOCH,codePinDigest:env.LIGHTINGAI_R85_V3_CODE_PIN_DIGEST,schemaPinDigest:env.LIGHTINGAI_R85_V3_SCHEMA_PIN_DIGEST,manifestDigest:env.LIGHTINGAI_R85_V3_MANIFEST_DIGEST,receiptSha256:env.LIGHTINGAI_R85_V3_RECEIPT_SHA256};
  if(!uuid(v3.epoch)||![v3.codePinDigest,v3.schemaPinDigest,v3.manifestDigest,v3.receiptSha256].every(hex)||typeof config.db.sslrootcert!=='string'||!(config.db.sslrootcert==='/etc/ssl/certs/ca-certificates.crt'||config.db.sslrootcert.startsWith('/etc/secrets/'))||config.db.sslrootcert.includes('..')||/[\r\n\x00]/.test(config.db.sslrootcert))throw Error('R85_V3_CONFIGURATION_REQUIRED');
@@ -33,7 +41,7 @@ async function createIntegratedHost({config,evidence,executor}={}){
   const managed=createManagedHandler({service,auth:config.auth,allowedOrigins:[]});let probe=null,closing=false,closePromise=null;
   const ready=()=>!closing&&managed.gate.snapshot().state==='OPEN'&&store.state==='READY'&&!store.uncertain&&executor.accepting;
   const healthSql=startupSql.replace("statement_timeout='10000ms'","statement_timeout='2000ms'").replace("lock_timeout='3000ms'","lock_timeout='1000ms'");
-  const checkHealth=async()=>{if(!ready())throw Error('R85_DATABASE_NOT_READY');verifyStartupFacts(await executor.run(healthSql));if(!ready())throw Error('R85_DATABASE_NOT_READY');return true};
+  const checkHealth=()=>probeHealth({executor,ready,healthSql});
   const server=http.createServer(async(req,res)=>{
    const json=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
    const probeId=req.headers['x-lightingai-r85-probe'];if(typeof probeId==='string'&&/^[a-f0-9]{32}$/.test(probeId))require('./r85-request-diagnostic.cjs').observeRequest(req,res);
@@ -54,4 +62,4 @@ async function start(env=process.env){
  console.log(JSON.stringify({event:'r85_started',mode:'MOCK',storage:'postgres-cas',ledgerFormat:3,paidBlocked:true,provider:'local-simulator'}));let stopping=false;const stop=async()=>{if(stopping)return;stopping=true;try{await host.close();process.exitCode=0}catch{process.exitCode=1}};process.once('SIGTERM',stop);process.once('SIGINT',stop);return host;
 }
 if(require.main===module)start().catch(()=>{console.error(JSON.stringify({event:'r85_start_failed',code:'R85_V3_SAFE_START_FAILURE'}));process.exitCode=1});
-module.exports={readConfig,validateEvidence,loadEvidence,createIntegratedHost,closeResources,dispatchManaged,prepare,start};
+module.exports={readConfig,validateEvidence,loadEvidence,createIntegratedHost,closeResources,dispatchManaged,probeHealth,prepare,start};
